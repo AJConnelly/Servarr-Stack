@@ -31,14 +31,39 @@ Note that downloads are structured as so by default:
 If you want to change this behavior you have to edit the docker-compose.yml and settings in sonarr/radarr > Download Clients > Transmission > Category: `Movies` for example.
 ## Installation
 
+
+**1. Clone the Repository**
 ```bash
-  
+    git clone https://github.com/AJConnelly/Servarr-Stack.git
+    cd Servarr-Stack
+```
+
+**2. Prepare Your Environment**
+
+Create the .env file: Copy the template from below into a new file named .env.
+
+Add your VPN config: Place your WireGuard .conf file into the wireguard-configs/ folder.
+#### Example
+
+```env
+TZ=America/Denver
+PUID=1000
+PGID=1000
+MEDIA_PATH="/example/path/"
+LOCAL_NETWORK=192.168.1.0/24
+PLEX_CLAIM="claim-xxxxxxxxxxxxxxxxxxxx"
+WG_CONFIG="example.conf"
+```
+
+**3. Start the Stack**
+```bash
+docker compose up -d
 ```
 
 Both Sonarr, Radarr, and Prowlarr need to be configured with a username and password.
 
 
-### Network Issues
+### Network Setup
 Due to dockers internal DNS resolving to hostname:port will not work between continers, to fix this change `hostname` to `service-name` in both Sonarr and Radarr
 Download Client Setup
 

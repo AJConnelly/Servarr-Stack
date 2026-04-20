@@ -35,24 +35,28 @@ If you want to change this behavior you have to edit the docker-compose.yml and 
 **1. Clone the Repository**
 ```bash
     git clone https://github.com/AJConnelly/Servarr-Stack.git
+```
+```bash
     cd Servarr-Stack
+```
+Create an empty .env file (this works on both Windows and Linux):
+```bash
     echo > .env
 ```
-
 **2. Prepare Your Environment**
 
-Create the .env file: Copy the template from below into a new file named .env.
+Copy the template from below into .env and replace with your variables
 
-Add your VPN config: Place your WireGuard .conf file into the wireguard-configs/ folder.
+Add your VPN config: Place your WireGuard .conf file into the ./wireguard-configs/ folder.
 #### Example
 
 ```env
-TZ=America/Denver
+TZ=America/Chicago
 PUID=1000
 PGID=1000
-MEDIA_PATH="/example/path/"
+MEDIA_PATH="/example/path/for/downloads"
 LOCAL_NETWORK=192.168.1.0/24
-PLEX_CLAIM="claim-xxxxxxxxxxxxxxxxxxxx"
+PLEX_CLAIM="claim-********"
 WG_CONFIG="example.conf"
 ```
 

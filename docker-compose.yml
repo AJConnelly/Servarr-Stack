@@ -1,0 +1,130 @@
+services:
+  transmission-wireguard:
+    image: haugene/transmission-wireguard:main
+    container_name: transmission-wireguard
+    env_file:
+      - ./.env
+    cap_add:
+      - NET_ADMIN
+    privileged: true
+    ports:
+      - 9091:9091
+    volumes:
+      - ${MEDIA_PATH}:/data
+      - ${MEDIA_PATH}/completed/sonarr/:/data/completed/sonarr
+      - ${MEDIA_PATH}/completed/radarr/:/data/completed/radarr
+      - ./transmission-wireguard/:/config
+      - ./wireguard-configs/:/wg-config/
+    environment:
+      - PUID=${PUID}
+      - PGID=${PGID}
+      - CONFIG_FILE=/wg-config/${WG_CONFIG}
+      - LOCAL_NETWORK=${LOCAL_NETWORK}
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+    restart: always
+    labels:
+      autoheal: true
+
+  sonarr:
+    image: lscr.io/linuxserver/sonarr:latest
+    container_name: sonarr
+    env_file:
+      - ./.env
+    environment:
+      - PUID=${PUID}
+      - PGID=${PGID}
+      - TZ=${TZ}
+    volumes:
+      - ./sonarr/:/config
+      - ${MEDIA_PATH}:/data
+      - ${MEDIA_PATH}/media/tv/:/data/media/tv
+    ports:
+      - 8989:8989
+    restart: unless-stopped
+
+  radarr:
+    image: lscr.io/linuxserver/radarr:latest
+    container_name: radarr
+    env_file:
+      - ./.env
+    environment:
+      - PUID=${PUID}
+      - PGID=${PGID}
+      - TZ=${TZ}
+    volumes:
+      - ./radarr/:/config
+      - ${MEDIA_PATH}:/data
+      - ${MEDIA_PATH}/media/movies:/data/media/movies
+    ports:
+      - 7878:7878
+    restart: unless-stopped
+
+  prowlarr:
+    image: lscr.io/linuxserver/prowlarr:latest
+    container_name: prowlarr
+    env_file:
+      - ./.env
+    environment:
+      - PUID=${PUID}
+      - PGID=${PGID}
+      - TZ=${TZ}
+    volumes:
+      - ./prowlarr/:/config
+    ports:
+      - 9696:9696
+    restart: unless-stopped
+    depends_on:
+      - flaresolverr
+
+  flaresolverr:
+    image: ghcr.io/flaresolverr/flaresolverr:latest
+    container_name: flaresolverr
+    environment:
+      - LOG_LEVEL=info
+      - LOG_HTML=false
+      - CAPTCHA_SOLVER=none
+      - TZ=${TZ}
+    ports:
+      - 8191:8191
+    restart: unless-stopped
+
+  bazarr:
+    image: lscr.io/linuxserver/bazarr:latest
+    container_name: bazarr
+    env_file:
+      - ./.env
+    environment:
+      - PUID=${PUID}
+      - PGID=${PGID}
+      - TZ=${TZ}
+    volumes:
+      - ./bazarr/:/config
+      - ${MEDIA_PATH}:/data
+    ports:
+      - 6767:6767
+    restart: unless-stopped
+    
+  plex:
+    image: lscr.io/linuxserver/plex:latest
+    container_name: plex-media-server
+    env_file:
+      - ./.env
+    network_mode: host
+    environment:
+      - PUID=${PUID}
+      - PGID=${PGID}
+      - TZ=${TZ}
+      - VERSION=docker
+      - PLEX_CLAIM=${PLEX_CLAIM}
+#For devices and accounts that support hardware transcode delete comment blocks
+#    devices:
+#      - /dev/dri:/dev/dri
+    volumes:
+      - ./plex-media-server/:/config
+      - ${MEDIA_PATH}:/data/media/tv
+      - ${MEDIA_PATH}:/data/media/movies
+#      - /dev/shm/:/transcode
+    restart: always

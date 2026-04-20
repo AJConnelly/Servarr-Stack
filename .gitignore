@@ -1,0 +1,8 @@
+.env
+bazarr/*
+plex-media-server/*
+prowlarr/*
+radarr/*
+sonarr/*
+transmission-wireguard/*
+wireguard-configs/*.conf

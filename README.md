@@ -34,14 +34,14 @@ If you want to change this behavior you have to edit the docker-compose.yml and 
 
 **1. Clone the Repository**
 ```bash
-    git clone https://github.com/AJConnelly/Servarr-Stack.git
+git clone https://github.com/AJConnelly/Servarr-Stack.git
 ```
 ```bash
-    cd Servarr-Stack
+cd Servarr-Stack
 ```
 Create an empty .env file (this works on both Windows and Linux):
 ```bash
-    echo > .env
+echo > .env
 ```
 **2. Prepare Your Environment**
 

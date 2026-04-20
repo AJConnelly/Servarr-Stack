@@ -36,6 +36,7 @@ If you want to change this behavior you have to edit the docker-compose.yml and 
 ```bash
     git clone https://github.com/AJConnelly/Servarr-Stack.git
     cd Servarr-Stack
+    echo > .env
 ```
 
 **2. Prepare Your Environment**

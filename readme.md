@@ -1,19 +1,34 @@
 
 # Servarr Docker Auto-deploy
 
-This is my project to make deploying a servarr stack running a Plex server, Sonarr, Radarr, and Bazarr (subtitles) running through a wireguard VPN as easy as possible for fresh installs. It comes with paths, preconfigured and working out of the box, but it does require some application config once up and running. 
+This project simplifies the deployment of a complete media stack **(Plex, Sonarr, Radarr, and Bazarr)** with all traffic routed through a WireGuard VPN. It is preconfigured for Hardlink support out of the box, ensuring efficient storage use and instant file moves.
 
+## Prerequisites
+
+Docker & Docker Compose installed.
+
+A WireGuard .conf file from your VPN provider.
 ## Environment Variables
 
 To run this project, you will need to add the following environment variables to your .env file
 
-`PUID`
-`PGID`
-`MEDIA_PATH`
-`PLEX_CLAIM`
-`WG_CONFIG`
+**Variable**|**Description**|**Example**
+:-----:|:-----:|:-----:
+**PUID**|User ID for file permissions|*1000*
+**PGID**|Group ID for file permissions|*1000*
+**MEDIA\_PATH**|The root folder for all your media|*C:/Media or /mnt/data*
+**PLEX\_CLAIM**|Your Plex claim token|*claim-xxxxxxx*
+**WG\_CONFIG**|Name of your WireGuard file|*wg0.conf*
 
+Note that downloads are structured as so by default:
 
+```
+📁 Media
+└─ 📁Completed
+   ├─ 📁radarr
+   └─ 📁sonarr
+```
+If you want to change this behavior you have to edit the docker-compose.yml and settings in sonarr/radarr > Download Clients > Transmission > Category: `Movies` for example.
 ## Installation
 
 ```bash
@@ -22,29 +37,31 @@ To run this project, you will need to add the following environment variables to
 
 Both Sonarr, Radarr, and Prowlarr need to be configured with a username and password.
 
+
 ### Network Issues
-Due to dockers internal DNS resolving to hostname:port will not work between continers, to fix this change "hostname" to "service-name" in both Sonarr and Radarr
-```
-⚙️ Settings
-└─ Download Clients
-   └─ ➕Transmission
-      ├─ Host: transmission-wireguard
-      └─ Port: 9091
-```
+Due to dockers internal DNS resolving to hostname:port will not work between continers, to fix this change `hostname` to `service-name` in both Sonarr and Radarr
+Download Client Setup
+
+In Sonarr and Radarr > Download Clients > ➕ Add Transmission
+**Setting** |  *Value* 
+ :-----:|:-----:
+**Host:** | `transmission-wireguard`
+**Port:** | `9091`
+
+In Prowlarr Settings > Indexers > ➕ Add Indexer Proxy Flaresolverr
+**Setting** |  *Value* 
+ :-----:|:-----:
+**Tags:**|`flaresolverr`
+**Host**:|`http://flaresolverr:8191/`
 
 
-After that go to Prowlarr and change these settings
+In Prowlarr Settings > Apps:
+**Setting** | *Value* 
+ :-----:|:-----:
+**Prowlarr Server**:| `http://prowlarr:9696`
+**Radarr Server**:| `http://radarr:7878`
+**Sonarr Server**:| `http://sonarr:8989`
 
-```
-⚙️ Settings
-└─ Apps
-   ├─ ➕Radarr
-   │  ├─ Prowlarr Server: http://prowlarr:9696
-   │  └─ Radarr Server: http://radarr:7878
-   └─  ➕Sonarr
-      ├─ Prowlarr Server: http://prowlarr:9696
-      └─ Sonarr Server:http://sonarr:8989
-```
 
 
 
@@ -52,15 +69,27 @@ After that go to Prowlarr and change these settings
 
 
 #
-Your final file structure should look like this. When adding new tv/movies make sure to add root path to sonarr and radarr.
+Your final file structure should look like this. When adding new tv/movies make sure to add root path in sonarr and radarr.
 ```
-📦 Media
-├─ completed
-│  ├─ radarr
-│  └─ sonarr
-├─ incomplete
-├─ media
-│  ├─ movies
-│  └─ tv
-└─ watch
+📁 Media
+├─ 📁completed
+│  ├─ 📂radarr
+│  └─ 📂sonarr
+├─ 📁incomplete
+├─ 📁media
+│  ├─ 📂movies
+│  └─ 📂tv
+└─ 📂watch
 ```
+
+## Acknowledgements - Source Repos
+ 
+ - [Transmission-Wireguard Github](https://github.com/haugene/docker-transmission-wireguard)
+ - [Linuxserver.io](https://docs.linuxserver.io/images-by-category/)
+ - [Docker-Plex](https://github.com/linuxserver/docker-plex)
+ - [Bazarr](https://github.com/linuxserver/docker-bazarr)
+ - [Radarr](https://github.com/linuxserver/docker-radarr)
+ - [Sonarr](https://github.com/linuxserver/docker-sonarr)
+ - [Prowlarr](https://github.com/linuxserver/docker-prowlarr)
+ - [Flaresolverr](https://github.com/FlareSolverr/FlareSolverr)
+

@@ -1,8 +1,12 @@
 .env
-bazarr/*
-plex-media-server/*
-prowlarr/*
-radarr/*
-sonarr/*
-transmission-wireguard/*
-wireguard-configs/*.conf
+/config/
+*.conf
+
+# Folders used by earlier versions of this repo
+/bazarr/
+/plex-media-server/
+/prowlarr/
+/radarr/
+/sonarr/
+/transmission-wireguard/
+/wireguard-configs/

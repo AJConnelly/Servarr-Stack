@@ -1,130 +1,210 @@
+# All settings come from .env. Copy .env.example to .env and fill it in.
+name: servarr
+
+# Every app that handles downloads gets the same single /data mount. Mounting
+# subfolders of it separately would break hardlinks between them.
+# create_host_path: false makes a container refuse to start when the folder is
+# missing (for example, the NAS is not mounted) instead of writing to local disk.
+x-data: &data
+  type: bind
+  source: ${MEDIA_PATH:?Set MEDIA_PATH in .env}
+  target: /data
+  bind:
+    create_host_path: false
+
+x-lsio-env: &lsio-env
+  PUID: ${PUID:?Set PUID in .env}
+  PGID: ${PGID:?Set PGID in .env}
+  TZ: ${TZ:-Etc/UTC}
+
 services:
+  # Only Transmission goes through the VPN.
   transmission-wireguard:
     image: haugene/transmission-wireguard:main
-    container_name: transmission-wireguard
-    env_file:
-      - ./.env
+    container_name: ${STACK_PREFIX:-}transmission-wireguard
     cap_add:
       - NET_ADMIN
-    privileged: true
-    ports:
-      - 9091:9091
-    volumes:
-      - ${MEDIA_PATH}:/data
-      - ${MEDIA_PATH}/completed/sonarr/:/data/completed/sonarr
-      - ${MEDIA_PATH}/completed/radarr/:/data/completed/radarr
-      - ./transmission-wireguard/:/config
-      - ./wireguard-configs/:/wg-config/
+    privileged: true # required by this image
     environment:
-      - PUID=${PUID}
-      - PGID=${PGID}
-      - CONFIG_FILE=/wg-config/${WG_CONFIG}
-      - LOCAL_NETWORK=${LOCAL_NETWORK}
+      PUID: ${PUID}
+      PGID: ${PGID}
+      CONFIG_FILE: /wg-config/${WG_CONFIG:?Set WG_CONFIG in .env}
+    volumes:
+      - *data
+      - ${CONFIG_PATH:?Set CONFIG_PATH in .env}/transmission:/config
+      - ${CONFIG_PATH}/wireguard:/wg-config:ro
+    ports:
+      - ${TRANSMISSION_PORT:-9091}:9091
+    # The image has no health check of its own. This one fails when the tunnel
+    # stops passing traffic for about five minutes; autoheal then restarts it.
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "--max-time", "10", "-o", "/dev/null", "https://1.1.1.1/cdn-cgi/trace"]
+      interval: 60s
+      timeout: 15s
+      retries: 5
+      start_period: 120s
+    labels:
+      autoheal: "true"
     logging:
       driver: json-file
       options:
         max-size: 10m
     restart: always
-    labels:
-      autoheal: true
+
+  autoheal:
+    image: willfarrell/autoheal:latest
+    container_name: ${STACK_PREFIX:-}autoheal
+    network_mode: none
+    environment:
+      AUTOHEAL_CONTAINER_LABEL: autoheal
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    restart: always
 
   sonarr:
     image: lscr.io/linuxserver/sonarr:latest
-    container_name: sonarr
-    env_file:
-      - ./.env
-    environment:
-      - PUID=${PUID}
-      - PGID=${PGID}
-      - TZ=${TZ}
+    container_name: ${STACK_PREFIX:-}sonarr
+    environment: *lsio-env
     volumes:
-      - ./sonarr/:/config
-      - ${MEDIA_PATH}:/data
-      - ${MEDIA_PATH}/media/tv/:/data/media/tv
+      - *data
+      - ${CONFIG_PATH}/sonarr:/config
     ports:
-      - 8989:8989
+      - ${SONARR_PORT:-8989}:8989
     restart: unless-stopped
 
   radarr:
     image: lscr.io/linuxserver/radarr:latest
-    container_name: radarr
-    env_file:
-      - ./.env
-    environment:
-      - PUID=${PUID}
-      - PGID=${PGID}
-      - TZ=${TZ}
+    container_name: ${STACK_PREFIX:-}radarr
+    environment: *lsio-env
     volumes:
-      - ./radarr/:/config
-      - ${MEDIA_PATH}:/data
-      - ${MEDIA_PATH}/media/movies:/data/media/movies
+      - *data
+      - ${CONFIG_PATH}/radarr:/config
     ports:
-      - 7878:7878
+      - ${RADARR_PORT:-7878}:7878
     restart: unless-stopped
 
-  prowlarr:
-    image: lscr.io/linuxserver/prowlarr:latest
-    container_name: prowlarr
-    env_file:
-      - ./.env
-    environment:
-      - PUID=${PUID}
-      - PGID=${PGID}
-      - TZ=${TZ}
+  lidarr:
+    image: lscr.io/linuxserver/lidarr:latest
+    container_name: ${STACK_PREFIX:-}lidarr
+    environment: *lsio-env
     volumes:
-      - ./prowlarr/:/config
+      - *data
+      - ${CONFIG_PATH}/lidarr:/config
     ports:
-      - 9696:9696
-    restart: unless-stopped
-    depends_on:
-      - flaresolverr
-
-  flaresolverr:
-    image: ghcr.io/flaresolverr/flaresolverr:latest
-    container_name: flaresolverr
-    environment:
-      - LOG_LEVEL=info
-      - LOG_HTML=false
-      - CAPTCHA_SOLVER=none
-      - TZ=${TZ}
-    ports:
-      - 8191:8191
+      - ${LIDARR_PORT:-8686}:8686
     restart: unless-stopped
 
   bazarr:
     image: lscr.io/linuxserver/bazarr:latest
-    container_name: bazarr
-    env_file:
-      - ./.env
-    environment:
-      - PUID=${PUID}
-      - PGID=${PGID}
-      - TZ=${TZ}
+    container_name: ${STACK_PREFIX:-}bazarr
+    environment: *lsio-env
     volumes:
-      - ./bazarr/:/config
-      - ${MEDIA_PATH}:/data
+      - ${CONFIG_PATH}/bazarr:/config
+      - type: bind
+        source: ${MEDIA_PATH}/media/movies
+        target: /movies
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${MEDIA_PATH}/media/tv
+        target: /tv
+        bind:
+          create_host_path: false
     ports:
-      - 6767:6767
+      - ${BAZARR_PORT:-6767}:6767
     restart: unless-stopped
-    
+
+  prowlarr:
+    image: lscr.io/linuxserver/prowlarr:latest
+    container_name: ${STACK_PREFIX:-}prowlarr
+    environment: *lsio-env
+    volumes:
+      - ${CONFIG_PATH}/prowlarr:/config
+    ports:
+      - ${PROWLARR_PORT:-9696}:9696
+    depends_on:
+      - flaresolverr
+    restart: unless-stopped
+
+  flaresolverr:
+    image: ghcr.io/flaresolverr/flaresolverr:latest
+    container_name: ${STACK_PREFIX:-}flaresolverr
+    environment:
+      LOG_LEVEL: info
+      LOG_HTML: "false"
+      CAPTCHA_SOLVER: none
+      TZ: ${TZ:-Etc/UTC}
+    ports:
+      - ${FLARESOLVERR_PORT:-8191}:8191
+    restart: unless-stopped
+
+  # Optional: COMPOSE_PROFILES=books
+  chaptarr:
+    image: chaptarr/chaptarr:latest
+    container_name: ${STACK_PREFIX:-}chaptarr
+    profiles: [books]
+    environment:
+      <<: *lsio-env
+      UMASK: "002"
+    volumes:
+      - *data
+      - ${CONFIG_PATH}/chaptarr:/config
+    ports:
+      - ${CHAPTARR_PORT:-8789}:8789
+    restart: unless-stopped
+
+  # Audiobookshelf ignores PUID and PGID, so it uses "user" instead. Create its
+  # config folders first (docs/stage-5-books.md) and keep them on a local disk.
+  audiobookshelf:
+    image: ghcr.io/advplyr/audiobookshelf:latest
+    container_name: ${STACK_PREFIX:-}audiobookshelf
+    profiles: [books]
+    user: ${PUID}:${PGID}
+    environment:
+      TZ: ${TZ:-Etc/UTC}
+    volumes:
+      - type: bind
+        source: ${CONFIG_PATH}/audiobookshelf/config
+        target: /config
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${CONFIG_PATH}/audiobookshelf/metadata
+        target: /metadata
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${MEDIA_PATH}/media/books/audiobooks
+        target: /audiobooks
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${MEDIA_PATH}/media/books/ebooks
+        target: /ebooks
+        bind:
+          create_host_path: false
+    ports:
+      - ${AUDIOBOOKSHELF_PORT:-13378}:80
+    restart: unless-stopped
+
+  # Optional: COMPOSE_PROFILES=plex
   plex:
     image: lscr.io/linuxserver/plex:latest
-    container_name: plex-media-server
-    env_file:
-      - ./.env
+    container_name: ${STACK_PREFIX:-}plex-media-server
+    profiles: [plex]
     network_mode: host
     environment:
-      - PUID=${PUID}
-      - PGID=${PGID}
-      - TZ=${TZ}
-      - VERSION=docker
-      - PLEX_CLAIM=${PLEX_CLAIM}
-#For devices and accounts that support hardware transcode delete comment blocks
-#    devices:
-#      - /dev/dri:/dev/dri
+      <<: *lsio-env
+      VERSION: docker
+      PLEX_CLAIM: ${PLEX_CLAIM:-}
     volumes:
-      - ./plex-media-server/:/config
-      - ${MEDIA_PATH}:/data/media/tv
-      - ${MEDIA_PATH}:/data/media/movies
-#      - /dev/shm/:/transcode
-    restart: always
+      - ${CONFIG_PATH}/plex:/config
+      - type: bind
+        source: ${MEDIA_PATH}/media
+        target: /data/media
+        bind:
+          create_host_path: false
+    # Uncomment for hardware transcoding on hosts that support it
+    # devices:
+    #   - /dev/dri:/dev/dri
+    restart: unless-stopped

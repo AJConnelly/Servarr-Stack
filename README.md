@@ -1,125 +1,121 @@
+# Servarr Stack
 
-# Servarr Docker Auto-deploy
+One Docker Compose file for Sonarr, Radarr, Lidarr, Bazarr, Prowlarr, FlareSolverr and Transmission, with one `.env` file for its settings. Audiobooks, ebooks and Plex are optional.
 
-This project simplifies the deployment of a complete media stack **(Plex, Sonarr, Radarr, and Bazarr)** with all traffic routed through a WireGuard VPN. It is preconfigured for Hardlink support out of the box, ensuring efficient storage use and instant file moves.
+Only Transmission's traffic goes through the WireGuard VPN. The other apps use your normal connection. Downloads and media share a single mount, so imports can be hardlinks instead of copies.
 
-## Prerequisites
+| App | Default port | Runs |
+| --- | --- | --- |
+| Sonarr (TV) | 8989 | Always |
+| Radarr (movies) | 7878 | Always |
+| Lidarr (music) | 8686 | Always |
+| Bazarr (subtitles) | 6767 | Always |
+| Prowlarr (indexers) | 9696 | Always |
+| FlareSolverr | 8191 | Always |
+| Transmission with WireGuard | 9091 | Always |
+| autoheal (restarts Transmission if the VPN stalls) | None | Always |
+| Chaptarr (books) | 8789 | With `COMPOSE_PROFILES=books` |
+| Audiobookshelf (audiobook and ebook player) | 13378 | With `COMPOSE_PROFILES=books` |
+| Plex | 32400 | With `COMPOSE_PROFILES=plex` |
 
-Docker & Docker Compose installed.
+**Moving from existing containers?** Follow these in order instead of the install steps below:
 
-A WireGuard .conf file from your VPN provider.
-## Environment Variables
+1. [Test beside the live stack](docs/stage-3-test.md)
+2. [Back up, restore and switch over](docs/stage-4-switch-over.md)
+3. [Add audiobooks and ebooks](docs/stage-5-books.md)
+4. [Remove the old containers](docs/stage-6-clean-up.md)
 
-To run this project, you will need to add the following environment variables to your .env file
+## Install
 
-**Variable**|**Description**|**Example**
-:-----:|:-----:|:-----:
-**PUID**|User ID for file permissions|*1000*
-**PGID**|Group ID for file permissions|*1000*
-**MEDIA\_PATH**|The root folder for all your media|*C:/Media or /mnt/data*
-**PLEX\_CLAIM**|Your Plex claim token|*claim-xxxxxxx*
-**WG\_CONFIG**|Name of your WireGuard file|*wg0.conf*
+You need Docker with Docker Compose, and a WireGuard `.conf` file from your VPN provider.
 
-Note that downloads are structured as so by default:
+**1. Clone the repo**
 
-```
-📁 Media
-└─ 📁Completed
-   ├─ 📁radarr
-   └─ 📁sonarr
-```
-If you want to change this behavior you have to edit the docker-compose.yml and settings in sonarr/radarr > Download Clients > Transmission > Category: `Movies` for example.
-## Installation
-
-
-**1. Clone the Repository**
 ```bash
-git clone https://github.com/AJConnelly/Servarr-Stack.git
+mkdir -p servarr/config/wireguard && cd servarr
+git clone https://github.com/AJConnelly/Servarr-Stack.git stack
+cd stack
+cp .env.example .env
 ```
+
+**2. Edit `.env`**
+
+| Variable | What to set |
+| --- | --- |
+| `TZ` | Your timezone, such as `America/Denver` |
+| `PUID`, `PGID` | The user and group that own your media files |
+| `MEDIA_PATH` | The root folder for downloads and media |
+| `WG_CONFIG` | The file name of your WireGuard config |
+
+The other values work as they are. `.env.example` explains each one.
+
+**3. Add your VPN config**
+
+Put the `.conf` file in `servarr/config/wireguard/`.
+
+**4. Create the media folders**
+
+As the user from `PUID`, inside `MEDIA_PATH`:
+
 ```bash
-cd Servarr-Stack
-```
-Create an empty .env file (this works on both Windows and Linux):
-```bash
-echo > .env
-```
-**2. Prepare Your Environment**
-
-Copy the template from below into .env and replace with your variables
-
-Add your VPN config: Place your WireGuard .conf file into the ./wireguard-configs/ folder.
-#### Example
-
-```env
-TZ=America/Chicago
-PUID=1000
-PGID=1000
-MEDIA_PATH="/example/path/for/downloads"
-LOCAL_NETWORK=192.168.1.0/24
-PLEX_CLAIM="claim-********"
-WG_CONFIG="example.conf"
+mkdir -p completed incomplete watch media/movies media/tv media/music
 ```
 
-**3. Start the Stack**
+**5. Start it**
+
 ```bash
 docker compose up -d
 ```
 
-Both Sonarr, Radarr, and Prowlarr need to be configured with a username and password.
+A container refuses to start if its media folder is missing. That is deliberate: it stops the apps from writing to local disk when network storage isn't mounted.
 
+## Connect the apps
 
-### Network Setup
-Due to dockers internal DNS resolving to hostname:port will not work between continers, to fix this change `hostname` to `service-name` in both Sonarr and Radarr
-Download Client Setup
+The apps reach each other by service name, not by `localhost`. Set a login in each app first.
 
-In Sonarr and Radarr > Download Clients > ➕ Add Transmission
-**Setting** |  *Value* 
- :-----:|:-----:
-**Host:** | `transmission-wireguard`
-**Port:** | `9091`
+| In | Add | Host or URL |
+| --- | --- | --- |
+| Sonarr, Radarr, Lidarr | Download client: Transmission | `transmission-wireguard`, port `9091` |
+| Prowlarr | Indexer proxy: FlareSolverr | `http://flaresolverr:8191/` |
+| Prowlarr | App: Sonarr | `http://sonarr:8989` |
+| Prowlarr | App: Radarr | `http://radarr:7878` |
+| Prowlarr | App: Lidarr | `http://lidarr:8686` |
+| Bazarr | Sonarr and Radarr | `sonarr` port `8989`, `radarr` port `7878` |
 
-In Prowlarr Settings > Indexers > ➕ Add Indexer Proxy Flaresolverr
-**Setting** |  *Value* 
- :-----:|:-----:
-**Tags:**|`flaresolverr`
-**Host**:|`http://flaresolverr:8191/`
+For each app in Prowlarr, the Prowlarr server is `http://prowlarr:9696`.
 
+Root folders are `/data/media/tv`, `/data/media/movies` and `/data/media/music`. Bazarr sees TV as `/tv` and movies as `/movies`, so add path mappings there from `/data/media/tv` to `/tv` and from `/data/media/movies` to `/movies`.
 
-In Prowlarr Settings > Apps:
-**Setting** | *Value* 
- :-----:|:-----:
-**Prowlarr Server**:| `http://prowlarr:9696`
-**Radarr Server**:| `http://radarr:7878`
-**Sonarr Server**:| `http://sonarr:8989`
+## Folder layout
 
+```text
+servarr/
+├─ stack/        this repo and your .env
+└─ config/       each app's settings, plus wireguard/
 
-
-
-
-
-
-#
-Your final file structure should look like this. When adding new tv/movies make sure to add root path in sonarr and radarr.
-```
-📁 Media
-├─ 📁completed
-│  ├─ 📂radarr
-│  └─ 📂sonarr
-├─ 📁incomplete
-├─ 📁media
-│  ├─ 📂movies
-│  └─ 📂tv
-└─ 📂watch
+MEDIA_PATH/
+├─ completed/    finished downloads, one subfolder per app
+├─ incomplete/
+├─ watch/
+└─ media/
+   ├─ movies/  tv/  music/
+   └─ books/     audiobooks/ and ebooks/, only for the books option
 ```
 
-## Acknowledgements - Source Repos
- 
- - [Transmission-Wireguard Github](https://github.com/haugene/docker-transmission-wireguard)
- - [Linuxserver.io](https://docs.linuxserver.io/images-by-category/)
- - [Docker-Plex](https://github.com/linuxserver/docker-plex)
- - [Bazarr](https://github.com/linuxserver/docker-bazarr)
- - [Radarr](https://github.com/linuxserver/docker-radarr)
- - [Sonarr](https://github.com/linuxserver/docker-sonarr)
- - [Prowlarr](https://github.com/linuxserver/docker-prowlarr)
- - [Flaresolverr](https://github.com/FlareSolverr/FlareSolverr)
+## Update
 
+Back up `config/` first. App databases can't be moved back to an older version.
+
+```bash
+git pull
+docker compose pull
+docker compose up -d
+```
+
+## Upgrading from an earlier version of this repo
+
+App settings used to be stored inside the repo folder. Stop the stack, then move them into `CONFIG_PATH`: `transmission-wireguard` becomes `transmission`, `wireguard-configs` becomes `wireguard`, `plex-media-server` becomes `plex`, and the rest keep their names. `LOCAL_NETWORK` is gone because the Transmission image doesn't use it. Plex is now off unless you set `COMPOSE_PROFILES=plex`.
+
+## Built with
+
+[Transmission with WireGuard](https://github.com/haugene/docker-transmission-wireguard), [LinuxServer.io images](https://docs.linuxserver.io/images-by-category/), [FlareSolverr](https://github.com/FlareSolverr/FlareSolverr), [autoheal](https://github.com/willfarrell/docker-autoheal), [Chaptarr](https://github.com/Chaptarr/chaptarr) and [Audiobookshelf](https://github.com/advplyr/audiobookshelf).

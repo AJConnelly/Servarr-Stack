@@ -55,7 +55,7 @@ Put the `.conf` file in `servarr/config/wireguard/`.
 
 **4. Create the media folders**
 
-As the user from `PUID`, inside `MEDIA_PATH`:
+Create these inside `MEDIA_PATH`, as the user from `PUID`. Transmission can't write to folders owned by someone else.
 
 ```bash
 mkdir -p completed incomplete watch media/movies media/tv media/music
@@ -111,6 +111,22 @@ git pull
 docker compose pull
 docker compose up -d
 ```
+
+## If Transmission keeps restarting
+
+If `docker logs transmission-wireguard` stops at `Wireguard is up - new IP:` and then starts over, the VPN isn't passing traffic. Check these with your VPN provider:
+
+1. Your account still has paid time.
+2. The key in your `.conf` file is still listed as one of your devices.
+3. The server in the file is online.
+
+If you need a new config, put it in `CONFIG_PATH/wireguard/`, set `WG_CONFIG` to its file name, and start Transmission again:
+
+```bash
+docker compose up -d --force-recreate transmission-wireguard
+```
+
+`(healthy)` only means the VPN works. Transmission's page can take a little longer to load.
 
 ## Upgrading from an earlier version of this repo
 

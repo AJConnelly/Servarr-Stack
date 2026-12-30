@@ -29,6 +29,9 @@ services:
       PUID: ${PUID}
       PGID: ${PGID}
       CONFIG_FILE: /wg-config/${WG_CONFIG:?Set WG_CONFIG in .env}
+      # Otherwise the image resets the owner of every download on each start,
+      # which can keep Transmission offline for a long time on network storage
+      GLOBAL_APPLY_PERMISSIONS: "false"
     volumes:
       - *data
       - ${CONFIG_PATH:?Set CONFIG_PATH in .env}/transmission:/config

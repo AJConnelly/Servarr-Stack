@@ -23,23 +23,46 @@ docker compose up -d
 docker compose ps
 ```
 
-## 3. Connect them
+## 3. Set up Chaptarr
 
-**Chaptarr**, port `8789`:
+Open port `8789`.
 
-1. Create the login.
-2. Add the root folders `/data/media/books/audiobooks` and `/data/media/books/ebooks`.
-3. Add Transmission as a download client: host `transmission-wireguard`, port `9091`, category `chaptarr`.
-4. Copy the API key from **Settings > General**.
+1. **Create the login.** Change **Authentication Method** to **Forms (Login Page)**, set a username and password, and save.
+2. **Turn on renaming.** In **Settings > Media Management > Book Naming**, tick **Rename Books** on both the **Audiobooks** and **eBooks** tabs, then save. This gives each book its own folder, which Audiobookshelf needs.
+3. **Add two root folders** on the same page: `/data/media/books/audiobooks` on the **Audiobooks** tab, and `/data/media/books/ebooks` on the **eBooks** tab.
+4. **Add Transmission** in **Settings > Download Clients**: host `transmission-wireguard`, port `9091`, audiobook category `chaptarr-audiobooks`, ebook category `chaptarr-ebooks`.
+5. **Copy the API key** from **Settings > General**.
 
-**Prowlarr**, port `9696`: go to **Settings > Apps** and add **Readarr**. Prowlarr has no Chaptarr entry, but its Readarr one works because Chaptarr is a Readarr fork. Use `http://chaptarr:8789` as the server and `http://prowlarr:9696` as the Prowlarr server, and paste the API key.
+Chaptarr may warn that a category folder doesn't exist. Transmission only creates it with the first download. To clear the warning now:
 
-**Audiobookshelf**, port `13378`: create the admin account, then add one library for `/audiobooks` and one for `/ebooks`.
+```bash
+docker exec -u "$PUID:$PGID" chaptarr mkdir -p /data/completed/chaptarr-audiobooks /data/completed/chaptarr-ebooks
+```
 
-## 4. Check it
+## 4. Connect Prowlarr
 
-- [ ] One audiobook and one ebook go from search to import
-- [ ] Both open in Audiobookshelf
+Open port `9696`, go to **Settings > Apps** and add **Readarr**. Prowlarr has no Chaptarr entry, but this one works because Chaptarr is a Readarr fork.
+
+| Field | Value |
+| --- | --- |
+| Prowlarr Server | `http://prowlarr:9696` |
+| Readarr Server | `http://chaptarr:8789` |
+| API Key | From Chaptarr |
+
+Save, then choose **Sync App Indexers**. Only indexers that carry books appear in Chaptarr.
+
+## 5. Set up Audiobookshelf
+
+Open port `13378`, create the root user, then add one library for `/audiobooks` and one for `/ebooks`.
+
+## 6. Check it
+
+- [ ] An audiobook goes from search to import, and plays in Audiobookshelf
+- [ ] An ebook opens in Audiobookshelf
+
+## Adding your own files
+
+Add the book in Chaptarr first. Then use **Upload** in Audiobookshelf, which saves the file in the right place with the right owner. In Chaptarr, go to **Unmapped Files** and choose **Refresh Files**. If the book is still listed, select it and choose **Retry Match**.
 
 ## Rollback
 
